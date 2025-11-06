@@ -1,0 +1,26 @@
+@host = http://localhost:8080
+// Replace this with a file name returned after a successful upload to test download and URL endpoints.
+#@uploadedFileName = 1700000000000_your_file_name.pdf
+
+1. Upload a New Book (File)
+###
+POST http://localhost:8080/books/upload
+Content-Type: multipart/form-data
+file: @/Users/Irembo-029-Y.Mbonigaba/Downloads/Testing/B230420115230VTPM.pdf
+
+2. List All Books
+
+// This request lists all file names currently stored in the MinIO 'library-books' bucket.
+GET {{host}}/books
+
+3. Get Presigned URL for a Book
+
+// This generates a temporary, public URL that is valid for 1 hour (3600 seconds).
+// NOTE: You must update @uploadedFileName above, or replace it here with a file name you've uploaded.
+GET {{host}}/books/url/{{uploadedFileName}}
+
+4. Download a Specific Book
+
+// This downloads the file content directly.
+// NOTE: You must update @uploadedFileName above, or replace it here with a file name you've uploaded.
+GET {{host}}/books/{{uploadedFileName}}

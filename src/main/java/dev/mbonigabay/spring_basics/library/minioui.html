@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MinIO Library App</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom scrollbar for aesthetic */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        body { font-family: 'Inter', sans-serif; background-color: #0d1117; color: #f9fafb; }
+        /* Style for the button when disabled */
+        .loading-button:disabled {
+            cursor: not-allowed;
+            background-color: #1f2937;
+            color: #4b5563;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex justify-center min-h-screen">
+
+    <div class="w-full max-w-4xl space-y-8">
+        <header class="text-center py-6 border-b border-gray-700">
+            <h1 class="text-4xl font-extrabold text-blue-400">Digital Library Manager (MinIO)</h1>
+            <p class="text-gray-400 mt-2">Manage your books (files) using Spring Boot and MinIO.</p>
+        </header>
+
+        <!-- Notification/Status Message Area -->
+        <div id="status-message" class="hidden p-3 rounded-lg shadow-lg text-center font-medium transition duration-300"></div>
+
+        <!-- Book Upload Form -->
+        <div class="bg-gray-800 p-6 rounded-xl shadow-2xl space-y-4">
+            <h2 class="text-2xl font-semibold text-gray-200">Upload New Book</h2>
+            <form id="upload-form" class="space-y-4">
+                <div>
+                    <label for="book-file" class="block text-sm font-medium text-gray-400 mb-2">Select File:</label>
+                    <input type="file" id="book-file" name="file" required 
+                           class="w-full text-sm text-gray-300 bg-gray-700 border border-gray-600 rounded-lg cursor-pointer 
+                                  file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 
+                                  file:text-sm file:font-semibold file:bg-blue-600 file:text-white 
+                                  hover:file:bg-blue-700 transition duration-150">
+                </div>
+                <button type="submit" id="upload-button" class="loading-button w-full px-4 py-2 text-white bg-green-600 rounded-lg font-bold shadow-lg hover:bg-green-700 transition duration-150">
+                    <span id="button-text">Upload Book to MinIO</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Book List Area -->
+        <div class="bg-gray-800 p-6 rounded-xl shadow-2xl">
+            <h2 class="text-2xl font-semibold text-gray-200 mb-4">Available Books</h2>
+            <ul id="book-list" class="space-y-2 max-h-96 overflow-y-auto">
+                <li class="text-gray-500 p-3 text-center">Loading books...</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8080/books';
+        const bookList = document.getElementById('book-list');
+        const uploadForm = document.getElementById('upload-form');
+        const uploadButton = document.getElementById('upload-button');
+        const buttonText = document.getElementById('button-text');
+        const statusMessage = document.getElementById('status-message');
+
+        function showStatus(message, isSuccess = true) {
+            statusMessage.textContent = message;
+            statusMessage.classList.remove('hidden', 'bg-red-900', 'text-red-300', 'bg-green-900', 'text-green-300');
+            if (isSuccess) {
+                statusMessage.classList.add('bg-green-900', 'text-green-300');
+            } else {
+                statusMessage.classList.add('bg-red-900', 'text-red-300');
+            }
+            // Hide message after 5 seconds
+            setTimeout(() => {
+                statusMessage.classList.add('hidden');
+            }, 5000);
+        }
+
+        async function fetchAndRenderBooks() {
+            bookList.innerHTML = '<li class="text-gray-500 p-3 text-center">Loading books...</li>';
+            try {
+                const response = await fetch(API_BASE_URL);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const books = await response.json();
+                
+                if (books.length === 0) {
+                    bookList.innerHTML = '<li class="text-gray-500 p-3 text-center border border-gray-700 rounded-lg mt-4">No books found in the library. Upload one!</li>';
+                    return;
+                }
+
+                bookList.innerHTML = books.map(bookName => `
+                    <li class="flex justify-between items-center bg-gray-700 p-3 rounded-lg hover:bg-gray-600 transition duration-150">
+                        <span class="text-gray-300 truncate mr-4">${bookName}</span>
+                        <div class="flex space-x-2">
+                            <a href="${API_BASE_URL}/${bookName}" target="_blank" 
+                               class="px-3 py-1 text-sm text-blue-300 bg-blue-700 rounded-lg hover:bg-blue-600 transition duration-150 font-medium">
+                                Download
+                            </a>
+                            <button onclick="getPublicUrl('${bookName}')" 
+                               class="px-3 py-1 text-sm text-yellow-300 bg-yellow-700 rounded-lg hover:bg-yellow-600 transition duration-150 font-medium">
+                                Get URL
+                            </button>
+                        </div>
+                    </li>
+                `).join('');
+
+            } catch (error) {
+                bookList.innerHTML = `<li class="text-red-400 p-3 text-center border border-red-700 rounded-lg">Error loading books: ${error.message}. Ensure Spring Boot and MinIO are running.</li>`;
+            }
+        }
+
+        async function getPublicUrl(bookName) {
+            try {
+                const urlResponse = await fetch(`${API_BASE_URL}/url/${bookName}`);
+                if (!urlResponse.ok) {
+                    throw new Error(`Could not generate URL: ${urlResponse.status}`);
+                }
+                const url = await urlResponse.text();
+                // Copy to clipboard
+                await navigator.clipboard.writeText(url);
+                showStatus(`Temporary URL copied to clipboard for: ${bookName}`, true);
+            } catch (error) {
+                showStatus(`Failed to generate/copy URL: ${error.message}`, false);
+            }
+        }
+
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const fileInput = document.getElementById('book-file');
+            if (fileInput.files.length === 0) {
+                showStatus("Please select a file.", false);
+                return;
+            }
+
+            // UI feedback
+            uploadButton.disabled = true;
+            buttonText.textContent = 'Uploading...';
+
+            const formData = new FormData(uploadForm);
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/upload`, {
+                    method: 'POST',
+                    body: formData,
+                    // Note: Fetch automatically sets Content-Type: multipart/form-data with the correct boundary 
+                    // when sending a FormData object. Do not set it manually.
+                });
+
+                const responseText = await response.text();
+                
+                if (response.ok) {
+                    showStatus(responseText, true);
+                    uploadForm.reset();
+                    fetchAndRenderBooks(); // Refresh list
+                } else {
+                    // Handle API error messages from Spring Boot
+                    showStatus(`Upload failed: ${responseText}`, false);
+                }
+
+            } catch (error) {
+                showStatus(`Network Error: ${error.message}`, false);
+            } finally {
+                uploadButton.disabled = false;
+                buttonText.textContent = 'Upload Book to MinIO';
+            }
+        });
+
+        // Initial load
+        window.onload = fetchAndRenderBooks;
+
+    </script>
+</body>
+</html>

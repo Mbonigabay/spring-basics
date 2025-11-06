@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  minio:
+    image: minio/minio:latest
+    container_name: minio-server
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+
+    ports:
+      # Port 9000 for MinIO API access (used by your Spring Boot application)
+      - "9000:9000"
+      # Port 9001 for MinIO Console/Browser access
+      - "9001:9001"
+
+    volumes:
+      # Persistent storage for MinIO d
+      - minio_data:/data
+
+    command: server /data --console-address ":9001"
+
+    # Ensures MinIO starts automatically after a system restart
+    restart: always
+
+
+volumes:
+  minio_data:
+  # Use a local driver for persistence
